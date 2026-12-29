@@ -43,7 +43,7 @@ class RegistrationTest extends LoyaltyTestCase
 
     public function test_duplicate_phone_number_is_rejected(): void
     {
-        $this->post('/register', $this->validRegistration(['phoneNumber' => '012-3456789']))
+        $this->post('/register', $this->validRegistration(['phoneNumber' => '0123456789'])) // stored as 012-3456789
             ->assertSessionHasErrors(['phoneNumber' => 'Customer already registered']);
     }
 
@@ -70,5 +70,30 @@ class RegistrationTest extends LoyaltyTestCase
     {
         $this->post('/register', $this->validRegistration(['referral_code' => 'NOPE99']))
             ->assertSessionHasErrors(['referral_code' => 'Invalid referral code']);
+    }
+
+    public function test_phone_number_must_be_10_to_20_digits(): void
+    {
+        foreach (['syasya', '011-1112222', '011111222', str_repeat('1', 21)] as $phone) {
+            $this->post('/register', $this->validRegistration(['phoneNumber' => $phone]))
+                ->assertSessionHasErrors(['phoneNumber' => 'Incomplete or Invalid Information']);
+        }
+        $this->assertDatabaseMissing('Customer', ['email' => 'jeremy@test.com']);
+    }
+
+    public function test_invalid_full_names_are_rejected(): void
+    {
+        foreach (['Al', 'Jeremy123', 'Jeremy!', '@/-.'] as $name) {
+            $this->post('/register', $this->validRegistration(['customerName' => $name]))
+                ->assertSessionHasErrors(['customerName' => 'Incomplete or Invalid Information']);
+        }
+    }
+
+    public function test_name_symbols_are_accepted_but_left_out_of_referral_code(): void
+    {
+        $this->post('/register', $this->validRegistration(['customerName' => "A/L Nur'ain Abdul-Rahman"]))
+            ->assertRedirect('/registration-success');
+
+        $this->assertStringStartsWith('ALN', Customer::where('email', 'jeremy@test.com')->first()->referralCode);
     }
 }

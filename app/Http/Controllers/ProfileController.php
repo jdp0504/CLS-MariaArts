@@ -28,11 +28,15 @@ class ProfileController extends Controller
         $request->validate([
             'customerName' => 'required|string|max:150',
             'email'        => 'required|email|max:100|unique:Customer,email,' . $customer->customerID . ',customerID',
-            'phoneNumber'  => 'required|string|max:20|unique:Customer,phoneNumber,' . $customer->customerID . ',customerID',
+            'phoneNumber'  => ['bail', 'required', 'string', 'max:20', 'regex:/^[0-9]+$/', function ($attribute, $value, $fail) use ($customer) {
+                if (Customer::wherePhone($value)->where('customerID', '!=', $customer->customerID)->exists()) {
+                    $fail('This phone number is already registered by another customer.');
+                }
+            }],
             'birthDate'    => 'required|date|before:today',
         ], [
             'email.unique'       => 'This email is already registered by another customer.',
-            'phoneNumber.unique' => 'This phone number is already registered by another customer.',
+            'phoneNumber.regex'  => 'Phone number must contain numbers only.',
             'email.required'     => 'Email is required.',
             'phoneNumber.required' => 'Phone number is required.',
             'birthDate.required'   => 'Birth date is required.',

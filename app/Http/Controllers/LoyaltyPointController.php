@@ -60,9 +60,13 @@ class LoyaltyPointController extends Controller
 
         $search = $request->search;
 
+        // Prefer an exact match, then ignore dashes and spaces
         $customer = Customer::where('phoneNumber', $search)
             ->whereNull('archivedAt')
-            ->first();
+            ->first()
+            ?? Customer::wherePhone($search)
+                ->whereNull('archivedAt')
+                ->first();
 
         if (!$customer) {
             return back()->with('error', 'Customer not found. Please check the phone number.');
