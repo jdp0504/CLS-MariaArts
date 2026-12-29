@@ -137,7 +137,7 @@
                 </div>
                 <div class="form-group">
                     <label>Phone Number</label>
-                    <input type="text" name="phoneNumber" value="{{ old('phoneNumber', $customer->phoneNumber) }}" required>
+                    <input type="tel" name="phoneNumber" value="{{ preg_replace('/[^0-9]/', '', old('phoneNumber', $customer->phoneNumber) ?? '') }}" inputmode="numeric" pattern="[0-9]*" maxlength="20" title="Numbers only" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
                 </div>
                 <div class="form-group">
                     <label>Birth Date</label>

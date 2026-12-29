@@ -39,7 +39,7 @@ abstract class LoyaltyTestCase extends TestCase
             'customerName' => 'Jeremy Test',
             'username'     => 'jeremytest',
             'email'        => 'jeremy@test.com',
-            'phoneNumber'  => '011-1112222',
+            'phoneNumber'  => '0111112222',
             'birthDate'    => '2005-04-05',
             'password'     => 'pass1234',
         ], $overrides);

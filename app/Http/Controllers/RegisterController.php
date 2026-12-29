@@ -18,22 +18,29 @@ class RegisterController extends Controller
     public function registerCustomer(Request $request)
     {
         $request->validate([
-            'customerName'  => 'required|string|max:150',
+            'customerName'  => ['bail', 'required', 'string', 'max:150', 'regex:/^(?=(?:[^A-Za-z]*[A-Za-z]){3})[A-Za-z@\/\'’\-. ]+$/u'],
             'username'      => 'required|string|max:50|unique:User,username',
             'email'         => 'required|email|max:100|unique:Customer,email',
-            'phoneNumber'   => 'required|string|max:20|unique:Customer,phoneNumber',
+            'phoneNumber'   => ['bail', 'required', 'string', 'max:20', 'regex:/^[0-9]{10,}$/', function ($attribute, $value, $fail) {
+                if (Customer::wherePhone($value)->exists()) {
+                    $fail('Customer already registered');
+                }
+            }],
             'birthDate'     => 'required|date|before:today',
             'password'      => 'required|min:4',
             'referral_code' => 'nullable|string|max:50|exists:Customer,referralCode',
         ], [
             'customerName.required' => 'Incomplete or Invalid Information',
+            'customerName.max'      => 'Incomplete or Invalid Information',
+            'customerName.regex'    => 'Incomplete or Invalid Information',
             'username.required'     => 'Incomplete or Invalid Information',
             'username.unique'       => 'Username already taken',
             'email.required'        => 'Incomplete or Invalid Information',
             'email.email'           => 'Please include an \'@\' in the email address',
             'email.unique'          => 'Customer already registered',
             'phoneNumber.required'  => 'Incomplete or Invalid Information',
-            'phoneNumber.unique'    => 'Customer already registered',
+            'phoneNumber.max'       => 'Incomplete or Invalid Information',
+            'phoneNumber.regex'     => 'Incomplete or Invalid Information',
             'birthDate.required'    => 'Incomplete or Invalid Information',
             'birthDate.date'        => 'Incomplete or Invalid Information',
             'birthDate.before'      => 'Incomplete or Invalid Information',
@@ -56,7 +63,7 @@ class RegisterController extends Controller
             'password'    => Hash::make($request->password),
         ]);
 
-        $referralCode = strtoupper(substr($request->customerName, 0, 3)) . $num;
+        $referralCode = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $request->customerName), 0, 3)) . $num;
 
         Customer::create([
             'customerID'    => $customerID,

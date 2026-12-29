@@ -21,6 +21,16 @@ class ManageLoyaltyPointTest extends LoyaltyTestCase
         $this->assertSame('CUS001', session('cashier_customer_id'));
     }
 
+    public function test_search_ignores_dashes_and_spaces(): void
+    {
+        foreach (['0123456789', '012 345 6789'] as $phone) {
+            session()->forget('cashier_customer_id');
+            $this->asCashier()->post('/cashier/manage-points/search', ['search' => $phone])
+                ->assertRedirect('/cashier/manage-points');
+            $this->assertSame('CUS001', session('cashier_customer_id'));
+        }
+    }
+
     public function test_unknown_phone_shows_error(): void
     {
         $this->asCashier()->post('/cashier/manage-points/search', ['search' => '000-0000000'])

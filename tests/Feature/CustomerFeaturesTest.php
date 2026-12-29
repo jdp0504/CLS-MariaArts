@@ -29,7 +29,7 @@ class CustomerFeaturesTest extends LoyaltyTestCase
     {
         $this->asCustomer1()->put('/customer/profile', [
             'customerName' => 'Alice T', 'email' => 'alice.new@email.com',
-            'phoneNumber' => '012-0000001', 'birthDate' => '1995-06-15',
+            'phoneNumber' => '0120000001', 'birthDate' => '1995-06-15',
         ])->assertSessionHas('success');
 
         $this->assertSame('alice.new@email.com', Customer::find('CUS001')->email);
@@ -39,7 +39,7 @@ class CustomerFeaturesTest extends LoyaltyTestCase
     {
         $this->asCustomer1()->put('/customer/profile', [
             'customerName' => 'Alice', 'email' => 'bob@email.com',
-            'phoneNumber' => '012-3456789', 'birthDate' => '1995-06-15',
+            'phoneNumber' => '0123456789', 'birthDate' => '1995-06-15',
         ])->assertSessionHasErrors('email');
     }
 
@@ -57,5 +57,21 @@ class CustomerFeaturesTest extends LoyaltyTestCase
         $this->asCustomer1()->get('/customer-dashboard')->assertViewHas('referralCount', 1);
         $this->withSession(['user_id' => 'CUS004', 'username' => 'jeremytest', 'role' => 'customer'])
             ->get('/customer-dashboard')->assertViewHas('referralCount', 0);
+    }
+
+    public function test_profile_rejects_phone_of_another_customer_written_without_dashes(): void
+    {
+        $this->asCustomer1()->put('/customer/profile', [
+            'customerName' => 'Alice', 'email' => 'alice@email.com',
+            'phoneNumber' => '0129876543', 'birthDate' => '1995-06-15', // Bob: 012-9876543
+        ])->assertSessionHasErrors(['phoneNumber' => 'This phone number is already registered by another customer.']);
+    }
+
+    public function test_profile_phone_must_be_numbers_only(): void
+    {
+        $this->asCustomer1()->put('/customer/profile', [
+            'customerName' => 'Alice', 'email' => 'alice@email.com',
+            'phoneNumber' => 'abc123', 'birthDate' => '1995-06-15',
+        ])->assertSessionHasErrors(['phoneNumber' => 'Phone number must contain numbers only.']);
     }
 }

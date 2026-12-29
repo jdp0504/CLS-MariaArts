@@ -104,7 +104,7 @@
             </div>
             <div class="form-group">
                 <label>Phone Number</label>
-                <input type="text" name="phoneNumber" value="{{ old('phoneNumber') }}" required>
+                <input type="tel" name="phoneNumber" value="{{ old('phoneNumber') }}" inputmode="numeric" pattern="[0-9]*" maxlength="20" title="Numbers only" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
                 @error('phoneNumber') <span style="color:#b91c1c;font-size:0.78rem;">{{ $message }}</span> @enderror
             </div>
             <div class="form-group">
