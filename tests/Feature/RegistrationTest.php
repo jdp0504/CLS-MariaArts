@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\LoyaltyUser;
 use App\Models\Referral;
 
 /** UCD200 – Register Loyalty Account */
@@ -95,5 +96,46 @@ class RegistrationTest extends LoyaltyTestCase
             ->assertRedirect('/registration-success');
 
         $this->assertStringStartsWith('ALN', Customer::where('email', 'jeremy@test.com')->first()->referralCode);
+    }
+
+    public function test_registration_skips_an_id_used_by_a_login_without_a_customer_record(): void
+    {
+        $this->createLogin('CUS004');
+
+        $this->post('/register', $this->validRegistration())
+            ->assertRedirect('/registration-success')
+            ->assertSessionHas('customerID', 'CUS005');
+
+        $this->assertDatabaseHas('User', ['userID' => 'CUS004', 'username' => 'login-CUS004']);
+        $this->assertDatabaseHas('Customer', ['customerID' => 'CUS005', 'email' => 'jeremy@test.com']);
+    }
+
+    public function test_customer_ids_continue_past_999(): void
+    {
+        $this->createLogin('CUS999');
+        $this->createLogin('CUS1000');
+
+        $this->post('/register', $this->validRegistration())
+            ->assertSessionHas('customerID', 'CUS1001');
+    }
+
+    public function test_failed_registration_leaves_no_login_behind(): void
+    {
+        Customer::creating(fn () => throw new \RuntimeException('Simulated failure'));
+
+        $this->post('/register', $this->validRegistration())->assertStatus(500);
+
+        $this->assertDatabaseMissing('User', ['username' => 'jeremytest']);
+    }
+
+    private function createLogin(string $userID): void
+    {
+        LoyaltyUser::create([
+            'userID'      => $userID,
+            'username'    => "login-$userID",
+            'role'        => 'customer',
+            'createdDate' => '2026-12-30',
+            'password'    => 'not-used',
+        ]);
     }
 }
