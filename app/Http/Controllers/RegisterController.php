@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\LoyaltyUser;
 use App\Models\Customer;
 use App\Models\Referral;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class RegisterController extends Controller
@@ -49,62 +50,72 @@ class RegisterController extends Controller
             'referral_code.exists'  => 'Invalid referral code',
         ]);
 
-        $last = Customer::orderBy('customerID', 'desc')->first();
-        $num = $last ? (int) substr($last->customerID, 3) + 1 : 1;
-        $customerID = 'CUS' . str_pad($num, 3, '0', STR_PAD_LEFT);
+        // All records are saved together: if one insert fails, none are kept.
+        [$customerID, $referralCode] = DB::transaction(function () use ($request) {
+            // Number from the User table, where the ID must be unique. A login can exist
+            // without a Customer row, so the last Customer is not always the last ID used.
+            $last = LoyaltyUser::where('userID', 'like', 'CUS%')
+                ->orderByRaw('LENGTH(userID) DESC')
+                ->orderBy('userID', 'desc')
+                ->first();
+            $num = $last ? (int) substr($last->userID, 3) + 1 : 1;
+            $customerID = 'CUS' . str_pad($num, 3, '0', STR_PAD_LEFT);
 
-        $username = $request->username;
+            $username = $request->username;
 
-        LoyaltyUser::create([
-            'userID'      => $customerID,
-            'username'    => $username,
-            'role'        => 'customer',
-            'createdDate' => now()->toDateString(),
-            'password'    => Hash::make($request->password),
-        ]);
-
-        $referralCode = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $request->customerName), 0, 3)) . $num;
-
-        Customer::create([
-            'customerID'    => $customerID,
-            'customerName'  => $request->customerName,
-            'birthDate'     => $request->birthDate,
-            'phoneNumber'   => $request->phoneNumber,
-            'referralCode'  => $referralCode,
-            'currentPoints' => 0,
-            'email'         => $request->email,
-            'status'        => 'active',
-            'archivedAt'    => null,
-        ]);
-
-        if ($request->filled('referral_code')) {
-            $referrer = Customer::where('referralCode', $request->referral_code)->first();
-
-            $lastRef = Referral::orderBy('referralID', 'desc')->first();
-            $refNum = $lastRef ? (int) substr($lastRef->referralID, 3) + 1 : 1;
-            $today = now()->toDateString();
-
-            // One row per customer who receives the 5-point bonus
-            Referral::create([
-                'referralID'   => 'REF' . str_pad($refNum, 3, '0', STR_PAD_LEFT),
-                'customerID'   => $referrer->customerID,
-                'pointGranted' => 5,
-                'dateRef'      => $today,
-                'referralType' => 'referrer',
-            ]);
-            Referral::create([
-                'referralID'   => 'REF' . str_pad($refNum + 1, 3, '0', STR_PAD_LEFT),
-                'customerID'   => $customerID,
-                'pointGranted' => 5,
-                'dateRef'      => $today,
-                'referralType' => 'referred',
+            LoyaltyUser::create([
+                'userID'      => $customerID,
+                'username'    => $username,
+                'role'        => 'customer',
+                'createdDate' => now()->toDateString(),
+                'password'    => Hash::make($request->password),
             ]);
 
-            $referrer->increment('currentPoints', 5);
+            $referralCode = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $request->customerName), 0, 3)) . $num;
 
-            $newCustomer = Customer::find($customerID);
-            $newCustomer->increment('currentPoints', 5);
-        }
+            Customer::create([
+                'customerID'    => $customerID,
+                'customerName'  => $request->customerName,
+                'birthDate'     => $request->birthDate,
+                'phoneNumber'   => $request->phoneNumber,
+                'referralCode'  => $referralCode,
+                'currentPoints' => 0,
+                'email'         => $request->email,
+                'status'        => 'active',
+                'archivedAt'    => null,
+            ]);
+
+            if ($request->filled('referral_code')) {
+                $referrer = Customer::where('referralCode', $request->referral_code)->first();
+
+                $lastRef = Referral::orderBy('referralID', 'desc')->first();
+                $refNum = $lastRef ? (int) substr($lastRef->referralID, 3) + 1 : 1;
+                $today = now()->toDateString();
+
+                // One row per customer who receives the 5-point bonus
+                Referral::create([
+                    'referralID'   => 'REF' . str_pad($refNum, 3, '0', STR_PAD_LEFT),
+                    'customerID'   => $referrer->customerID,
+                    'pointGranted' => 5,
+                    'dateRef'      => $today,
+                    'referralType' => 'referrer',
+                ]);
+                Referral::create([
+                    'referralID'   => 'REF' . str_pad($refNum + 1, 3, '0', STR_PAD_LEFT),
+                    'customerID'   => $customerID,
+                    'pointGranted' => 5,
+                    'dateRef'      => $today,
+                    'referralType' => 'referred',
+                ]);
+
+                $referrer->increment('currentPoints', 5);
+
+                $newCustomer = Customer::find($customerID);
+                $newCustomer->increment('currentPoints', 5);
+            }
+
+            return [$customerID, $referralCode];
+        });
 
         return redirect('/registration-success')->with([
             'customerID'    => $customerID,
